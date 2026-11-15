@@ -1916,6 +1916,37 @@
       .support-messages { min-height:220px; }
     }
 
+
+    /* =========================================================
+       INTRO PURCHASE MANAGEMENT
+    ========================================================== */
+    .intro-stats-grid { margin-bottom: 18px; }
+    .intro-main-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); gap:18px; margin-bottom:18px; }
+    .intro-gift-form { display:grid; grid-template-columns:minmax(0,1fr) 130px; gap:12px; }
+    .intro-gift-form .full { grid-column:1 / -1; }
+    .intro-user-preview { display:none; margin-top:12px; padding:13px; border:1px solid #bbf7d0; border-radius:12px; background:#f0fdf4; }
+    .intro-user-preview.show { display:block; }
+    .intro-user-preview strong { display:block; color:#166534; font-size:13px; }
+    .intro-user-preview span { display:block; color:#166534; font-size:11px; margin-top:3px; overflow-wrap:anywhere; }
+    .intro-help-note { color:var(--muted); font-size:11px; line-height:1.6; margin-top:11px; }
+    .intro-ledger-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:15px 18px; }
+    .intro-ledger-toolbar .search-box { flex:1 1 250px; position:relative; }
+    .intro-ledger-toolbar .search-box i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#9ca3af; }
+    .intro-ledger-toolbar .search-box input { padding-left:36px; }
+    .intro-number { font-variant-numeric:tabular-nums; font-weight:800; white-space:nowrap; }
+    .intro-user-cell { min-width:180px; }
+    .intro-user-cell strong { display:block; color:#111827; font-size:12px; }
+    .intro-user-cell small { display:block; color:#9ca3af; font-size:10px; margin-top:3px; overflow-wrap:anywhere; }
+    .intro-source-badge { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border-radius:999px; font-size:10px; font-weight:800; white-space:nowrap; }
+    .intro-source-paid { color:#1d4ed8; background:#eff6ff; }
+    .intro-source-gift { color:#166534; background:#dcfce7; }
+    .intro-source-legacy { color:#92400e; background:#fef3c7; }
+    .intro-state-line { display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+    .intro-state-line small { color:var(--muted); font-size:10px; }
+    .intro-row-action { min-width:auto !important; }
+    @media (max-width:900px) { .intro-main-grid { grid-template-columns:1fr; } }
+    @media (max-width:700px) { .intro-gift-form { grid-template-columns:1fr; } .intro-gift-form .full { grid-column:auto; } }
+
   </style>
 </head>
 
@@ -2030,6 +2061,14 @@
         >
           <i class="fa-solid fa-users"></i>
           <span>All Users</span>
+        </button>
+
+        <button
+          class="nav-item"
+          data-page="intros"
+        >
+          <i class="fa-solid fa-gift"></i>
+          <span>Intro Purchases</span>
         </button>
 
         <button
@@ -2522,6 +2561,120 @@
 
           </div>
 
+
+          <!-- ===================================================
+               INTRO PURCHASES & FREE GIFTS
+          ==================================================== -->
+          <div class="page" id="page-intros">
+            <div class="section-full-header">
+              <button class="section-back-button" type="button" onclick="showPage('dashboard')" aria-label="Back to Dashboard" title="Back to Dashboard">
+                <i class="fa-solid fa-arrow-left"></i>
+              </button>
+              <div class="section-full-title">
+                <strong>Intro Purchases</strong>
+                <span>Track paid Intros, usage, delivery and admin gifts</span>
+              </div>
+            </div>
+
+            <div class="section-head">
+              <h2>Intro purchases &amp; credits</h2>
+              <p>Recent purchases appear first. Usage is tracked from each user's Intro balance deductions.</p>
+            </div>
+
+            <div class="stats-grid intro-stats-grid">
+              <div class="stat-card">
+                <div class="stat-top"><span class="stat-label">Paid purchases</span><span class="stat-icon icon-red"><i class="fa-solid fa-receipt"></i></span></div>
+                <div class="stat-value" id="introStatPaidPurchases">—</div>
+                <div class="stat-note">Verified Google Play orders</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top"><span class="stat-label">Paid Intros granted</span><span class="stat-icon icon-teal"><i class="fa-solid fa-comments"></i></span></div>
+                <div class="stat-value" id="introStatPaidGranted">—</div>
+                <div class="stat-note">Credits delivered from purchases</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top"><span class="stat-label">Intros used</span><span class="stat-icon icon-yellow"><i class="fa-solid fa-paper-plane"></i></span></div>
+                <div class="stat-value" id="introStatUsed">—</div>
+                <div class="stat-note">Observed balance deductions</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top"><span class="stat-label">Free Intros gifted</span><span class="stat-icon icon-green"><i class="fa-solid fa-gift"></i></span></div>
+                <div class="stat-value" id="introStatFreeGranted">—</div>
+                <div class="stat-note">Credits granted by admin</div>
+              </div>
+            </div>
+
+            <div class="intro-main-grid">
+              <div class="card">
+                <div class="card-header">
+                  <div><h3><i class="fa-solid fa-gift"></i> Give free Intros</h3><span>Send credits to any existing Masoya account</span></div>
+                </div>
+                <div class="card-body">
+                  <div class="intro-gift-form">
+                    <div class="form-group full">
+                      <label class="form-label" for="introGiftIdentifier">User UID or exact email</label>
+                      <div style="display:flex;gap:8px;">
+                        <input id="introGiftIdentifier" class="input" type="text" placeholder="Paste user UID or email address" autocomplete="off" />
+                        <button id="introFindGiftUser" class="btn btn-outline" type="button"><i class="fa-solid fa-user-check"></i> Find</button>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="introGiftQuantity">Intros to grant</label>
+                      <input id="introGiftQuantity" class="input" type="number" min="1" max="500" step="1" value="3" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="introGiftReason">Reason (optional)</label>
+                      <input id="introGiftReason" class="input" type="text" maxlength="250" placeholder="e.g. Customer support" />
+                    </div>
+                    <div class="full">
+                      <div id="introGiftUserPreview" class="intro-user-preview" aria-live="polite"></div>
+                      <button id="introGiveGift" class="btn btn-success" type="button" disabled style="width:100%;margin-top:12px;">
+                        <i class="fa-solid fa-gift"></i> Give free Intros
+                      </button>
+                      <p class="intro-help-note">Only the authorized admin can issue free credits. Each gift is saved in the Intro ledger with the admin account, date, quantity and optional reason.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><div><h3>Delivery &amp; usage tracking</h3><span>What the ledger records</span></div></div>
+                <div class="card-body">
+                  <div class="detail-grid">
+                    <div class="detail-item"><div class="detail-label">Purchase delivery</div><div class="detail-value">Verified with Google Play before crediting.</div></div>
+                    <div class="detail-item"><div class="detail-label">Duplicate protection</div><div class="detail-value">One purchase token can only grant credits once.</div></div>
+                    <div class="detail-item"><div class="detail-label">Usage</div><div class="detail-value">Balance reductions are allocated to credit lots, oldest first.</div></div>
+                    <div class="detail-item"><div class="detail-label">Free gifts</div><div class="detail-value">Recorded separately from paid purchases.</div></div>
+                  </div>
+                  <p class="intro-help-note">Per-purchase usage tracking starts when this backend update is deployed. Older purchases without a saved Play token cannot be reconstructed reliably from the current balance alone.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div><h3>Recent Intro activity</h3><span id="introLedgerCount">Loading activity…</span></div>
+                <button id="refreshIntroLedger" class="btn btn-outline btn-sm" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+              </div>
+              <div class="intro-ledger-toolbar">
+                <div class="search-box"><i class="fa-solid fa-search"></i><input id="introLedgerSearch" class="input" type="search" placeholder="Search user, email, UID, product or order ID…" /></div>
+                <select id="introLedgerFilter" class="select" style="max-width:190px">
+                  <option value="all">All activity</option>
+                  <option value="purchase">Paid purchases</option>
+                  <option value="admin_gift">Free gifts</option>
+                  <option value="used">Has been used</option>
+                  <option value="unused">Not used yet</option>
+                </select>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>User</th><th>Type / Product</th><th>Granted</th><th>Used</th><th>Remaining</th><th>Delivery</th><th>Order / Reason</th></tr></thead>
+                  <tbody id="introLedgerTable"><tr><td colspan="8" class="loading-row"><i class="fa-solid fa-spinner fa-spin"></i> Loading Intro activity…</td></tr></tbody>
+                </table>
+              </div>
+              <div class="load-more-container"><button id="loadMoreIntroLedger" class="btn btn-outline" type="button" style="display:none">Load more activity</button></div>
+            </div>
+          </div>
 
           <!-- ===================================================
                REPORTS
@@ -3433,6 +3586,13 @@
 
 
     import {
+      getFunctions,
+      httpsCallable
+    } from
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+
+
+    import {
       getFirestore,
       collection,
       doc,
@@ -3492,6 +3652,11 @@
     const auth = getAuth(app);
 
     const db = getFirestore(app);
+
+    // Intro gifts are issued by a secured callable Cloud Function, never by
+    // writing balance fields directly from this browser.
+    const cloudFunctions = getFunctions(app, "us-central1");
+    const grantIntrosCallable = httpsCallable(cloudFunctions, "adminGrantIntros");
 
 
     /* ==========================================================
@@ -3566,6 +3731,20 @@
     let currentReportSearch = "";
 
     let currentModalUid = null;
+
+    const introLedgerState = {
+      items: [],
+      cursor: null,
+      hasMore: true,
+      busy: false,
+      loaded: false,
+      filter: "all",
+      search: "",
+      users: new Map(),
+      metrics: null
+    };
+    let introGiftTarget = null;
+    let introGiftRequestId = null;
 
     let confirmCallback = null;
 
@@ -4038,6 +4217,11 @@
           "Manage normal and premium users"
       },
 
+      intros: {
+        title: "Intro Purchases",
+        subtitle: "Track paid Intros, delivery, usage and free gifts"
+      },
+
       support: { title: 'Support Chat', subtitle: 'Reply to users in real time' },
       'safety-feedback': { title: 'Safety & Feedback', subtitle: 'Review in-app safety concerns and feedback' },
       reports: {
@@ -4125,6 +4309,7 @@
         closeSidebarMobile();
 
         if (page === "users" && !allUsers.length) await loadUsers();
+        if (page === "intros") await loadIntroLedger();
         if (page === "reports" && !reports.length) await loadReports();
         if (page === 'support') await loadSupportInbox();
         if (page === 'safety-feedback') await loadSafetyFeedback();
@@ -4807,6 +4992,15 @@
                       >
                         <i class="fa-solid fa-eye"></i>
                         View
+                      </button>
+
+                      <button
+                        class="btn btn-success btn-sm"
+                        onclick="openIntroGiftForUser('${encodeURIComponent(uid)}')"
+                        title="Give free Intros"
+                      >
+                        <i class="fa-solid fa-gift"></i>
+                        Gift Intros
                       </button>
 
                       <button
@@ -9590,6 +9784,279 @@
       }catch(err){b.disabled=false;showToast(err.message,'error');}
     });
     window.addEventListener('beforeunload',closeMessageStream);
+
+
+    /* ==========================================================
+       INTRO PURCHASE LEDGER & ADMIN GIFTS
+    =========================================================== */
+
+    const INTRO_LEDGER_PAGE_SIZE = 50;
+
+    function introNumber(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(0, number) : 0;
+    }
+
+    function introBadge(type, label) {
+      const paid = type === "purchase";
+      const legacy = type === "legacy_balance";
+      const cls = paid ? "intro-source-paid" : legacy ? "intro-source-legacy" : "intro-source-gift";
+      const icon = paid ? "fa-google-play" : legacy ? "fa-clock-rotate-left" : "fa-gift";
+      return `<span class="intro-source-badge ${cls}"><i class="fa-brands ${icon}"></i>${escapeHtml(label)}</span>`;
+    }
+
+    async function refreshIntroMetrics() {
+      try {
+        const snap = await getDoc(doc(db, "admin_metrics", "introPurchases"));
+        introLedgerState.metrics = snap.exists() ? (snap.data() || {}) : {};
+        const m = introLedgerState.metrics;
+        $("introStatPaidPurchases").textContent = introNumber(m.paidPurchaseCount).toLocaleString();
+        $("introStatPaidGranted").textContent = introNumber(m.paidIntrosGranted).toLocaleString();
+        $("introStatUsed").textContent = introNumber(m.usedIntros).toLocaleString();
+        $("introStatFreeGranted").textContent = introNumber(m.freeIntrosGranted).toLocaleString();
+      } catch (error) {
+        console.warn("Intro metrics could not be loaded:", error);
+        ["introStatPaidPurchases", "introStatPaidGranted", "introStatUsed", "introStatFreeGranted"].forEach(id => {
+          if ($(id)) $(id).textContent = "—";
+        });
+      }
+    }
+
+    async function hydrateIntroLedgerProfiles(rows) {
+      const ids = [...new Set(rows.map(row => row.ownerUid).filter(Boolean))];
+      await Promise.all(ids.map(async uid => {
+        if (introLedgerState.users.has(uid)) return;
+        try {
+          const snap = await getDoc(doc(db, "users", uid));
+          introLedgerState.users.set(uid, snap.exists() ? { ...snap.data(), uid } : { uid });
+        } catch (error) {
+          console.warn("Intro user lookup failed:", uid, error);
+          introLedgerState.users.set(uid, { uid });
+        }
+      }));
+    }
+
+    async function loadIntroLedger({ append = false } = {}) {
+      if (introLedgerState.busy) return;
+      if (append && (!introLedgerState.hasMore || !introLedgerState.cursor)) return;
+      introLedgerState.busy = true;
+      const button = $("loadMoreIntroLedger");
+      if (button) button.disabled = true;
+      if (!append && !introLedgerState.loaded) {
+        $("introLedgerTable").innerHTML = `<tr><td colspan="8" class="loading-row"><i class="fa-solid fa-spinner fa-spin"></i> Loading Intro activity…</td></tr>`;
+      }
+
+      try {
+        const constraints = [orderBy("createdAt", "desc")];
+        if (append && introLedgerState.cursor) constraints.push(startAfter(introLedgerState.cursor));
+        constraints.push(limit(INTRO_LEDGER_PAGE_SIZE));
+        const snapshot = await getDocs(query(collection(db, "intro_ledger"), ...constraints));
+        const newItems = snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
+        introLedgerState.items = append ? [...introLedgerState.items, ...newItems] : newItems;
+        introLedgerState.cursor = snapshot.docs[snapshot.docs.length - 1] || null;
+        introLedgerState.hasMore = snapshot.size === INTRO_LEDGER_PAGE_SIZE;
+        introLedgerState.loaded = true;
+
+        await Promise.all([
+          hydrateIntroLedgerProfiles(newItems),
+          refreshIntroMetrics()
+        ]);
+        renderIntroLedger();
+      } catch (error) {
+        console.error("loadIntroLedger:", error);
+        $("introLedgerTable").innerHTML = `<tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><div>Unable to load Intro activity.</div><small>${escapeHtml(error.message)}</small></div></td></tr>`;
+        showToast("Intro activity could not be loaded: " + error.message, "error");
+      } finally {
+        introLedgerState.busy = false;
+        if (button) {
+          button.disabled = false;
+          button.style.display = introLedgerState.hasMore ? "inline-flex" : "none";
+        }
+      }
+    }
+
+    function renderIntroLedger() {
+      const search = ($("introLedgerSearch")?.value || "").trim().toLowerCase();
+      const filter = $("introLedgerFilter")?.value || "all";
+      let rows = [...introLedgerState.items];
+
+      if (filter === "purchase" || filter === "admin_gift") {
+        rows = rows.filter(row => row.type === filter);
+      } else if (filter === "used") {
+        rows = rows.filter(row => introNumber(row.usedCount) > 0);
+      } else if (filter === "unused") {
+        rows = rows.filter(row => introNumber(row.remainingCount) > 0 && introNumber(row.usedCount) === 0);
+      }
+
+      if (search) {
+        rows = rows.filter(row => {
+          const profile = introLedgerState.users.get(row.ownerUid) || {};
+          const values = [
+            row.userName, row.userEmail, row.ownerUid, row.productId,
+            row.orderId, row.reason, getUserName(profile), getUserEmail(profile)
+          ];
+          return values.some(value => String(value || "").toLowerCase().includes(search));
+        });
+      }
+
+      $("introLedgerCount").textContent = `${rows.length.toLocaleString()} shown · ${introLedgerState.items.length.toLocaleString()} loaded`;
+      if (!rows.length) {
+        $("introLedgerTable").innerHTML = `<tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-box-open"></i><div>No Intro activity matches this filter.</div></div></td></tr>`;
+        return;
+      }
+
+      $("introLedgerTable").innerHTML = rows.map(row => {
+        const profile = introLedgerState.users.get(row.ownerUid) || {};
+        const name = row.userName || getUserName(profile) || "Masoya user";
+        const email = row.userEmail || getUserEmail(profile) || row.ownerUid || "";
+        const quantity = introNumber(row.quantity);
+        const used = introNumber(row.usedCount);
+        const remaining = Math.max(0, introNumber(row.remainingCount));
+        const paid = row.type === "purchase";
+        const sourceLabel = paid ? (row.productId || "Google Play") : row.type === "legacy_balance" ? "Legacy balance" : "Admin free gift";
+        const delivery = row.grantStatus === "granted"
+          ? `<span class="badge badge-reviewed"><i class="fa-solid fa-circle-check"></i> Granted</span>`
+          : `<span class="badge badge-pending">${escapeHtml(row.grantStatus || "Pending")}</span>`;
+        const activity = used > 0
+          ? `<span class="badge badge-reviewed">Used</span><small>${used.toLocaleString()} of ${quantity.toLocaleString()}</small>`
+          : `<span class="badge badge-normal">Not used yet</span>`;
+        const detail = paid
+          ? (row.orderId ? `Order: ${escapeHtml(row.orderId)}` : `Token: ${escapeHtml(String(row.purchaseTokenHash || row.id).slice(0, 12))}…`)
+          : (row.reason ? escapeHtml(row.reason) : `By: ${escapeHtml(row.grantedByEmail || row.grantedByUid || "Admin")}`);
+        return `<tr>
+          <td>${escapeHtml(formatDate(row.createdAt || row.grantedAt))}</td>
+          <td><div class="intro-user-cell"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(email)}</small><small>UID: ${escapeHtml(row.ownerUid || "—")}</small></div></td>
+          <td>${introBadge(row.type, sourceLabel)}</td>
+          <td class="intro-number">${quantity.toLocaleString()}</td>
+          <td><div class="intro-state-line">${activity}</div></td>
+          <td class="intro-number">${remaining.toLocaleString()}</td>
+          <td>${delivery}</td>
+          <td><small>${detail}</small></td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function findIntroGiftTarget(identifier = null) {
+      const value = String(identifier ?? $("introGiftIdentifier").value ?? "").trim();
+      if (!value) {
+        showToast("Enter a user's UID or exact email address.", "warning");
+        return;
+      }
+
+      const findButton = $("introFindGiftUser");
+      findButton.disabled = true;
+      findButton.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Finding`;
+      introGiftTarget = null;
+      $("introGiveGift").disabled = true;
+      $("introGiftUserPreview").classList.remove("show");
+
+      try {
+        let target = null;
+        if (value.includes("@")) {
+          const snap = await getDocs(query(collection(db, "users"), where("email", "==", value), limit(2)));
+          if (snap.size > 1) throw new Error("More than one account matched this email. Use the exact UID instead.");
+          if (!snap.empty) target = { ...snap.docs[0].data(), uid: snap.docs[0].id };
+        } else {
+          const snap = await getDoc(doc(db, "users", value));
+          if (snap.exists()) target = { ...snap.data(), uid: snap.id };
+          if (!target) {
+            const exactName = allUsers.filter(user =>
+              String(getUserName(user) || "").trim().toLowerCase() === value.toLowerCase()
+            );
+            if (exactName.length === 1) target = exactName[0];
+            if (exactName.length > 1) throw new Error("More than one user has that name. Use their UID or exact email.");
+          }
+        }
+
+        if (!target) throw new Error("No Masoya account found for that UID or exact email.");
+        introGiftTarget = target;
+        introLedgerState.users.set(target.uid, target);
+        const balance = introNumber(target.introsBalance);
+        $("introGiftUserPreview").innerHTML = `<strong><i class="fa-solid fa-circle-check"></i> ${escapeHtml(getUserName(target) || "Masoya user")}</strong><span>${escapeHtml(getUserEmail(target) || "No email saved")}</span><span>UID: ${escapeHtml(target.uid)}</span><span>Current Intro balance: ${balance.toLocaleString()}</span>`;
+        $("introGiftUserPreview").classList.add("show");
+        $("introGiveGift").disabled = false;
+      } catch (error) {
+        showToast(error.message || "Unable to find user.", "error");
+      } finally {
+        findButton.disabled = false;
+        findButton.innerHTML = `<i class="fa-solid fa-user-check"></i> Find`;
+      }
+    }
+
+    async function giveFreeIntros() {
+      if (!introGiftTarget?.uid) {
+        showToast("Find a user first.", "warning");
+        return;
+      }
+      const quantity = Number($("introGiftQuantity").value);
+      const reason = $("introGiftReason").value.trim();
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 500) {
+        showToast("Enter a quantity between 1 and 500.", "warning");
+        return;
+      }
+      if (!confirm(`Give ${quantity} free Intro(s) to ${getUserName(introGiftTarget) || introGiftTarget.uid}?`)) return;
+
+      const button = $("introGiveGift");
+      // Keep the same request ID if the network drops after the server commits.
+      // A retry therefore cannot issue a second free gift.
+      if (!introGiftRequestId) introGiftRequestId = crypto.randomUUID();
+      button.disabled = true;
+      button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Granting…`;
+      try {
+        const response = await grantIntrosCallable({
+          uid: introGiftTarget.uid,
+          quantity,
+          reason,
+          requestId: introGiftRequestId
+        });
+        const result = response.data || {};
+        showToast(result.alreadyGranted
+          ? "This gift was already completed; the balance was not increased again."
+          : `${Number(result.granted || quantity)} free Intro(s) successfully granted.`);
+        introGiftRequestId = null;
+        const refreshed = await getDoc(doc(db, "users", introGiftTarget.uid));
+        if (refreshed.exists()) {
+          introGiftTarget = { ...refreshed.data(), uid: refreshed.id };
+          introLedgerState.users.set(refreshed.id, introGiftTarget);
+          const balance = introNumber(introGiftTarget.introsBalance);
+          $("introGiftUserPreview").innerHTML = `<strong><i class="fa-solid fa-circle-check"></i> ${escapeHtml(getUserName(introGiftTarget) || "Masoya user")}</strong><span>${escapeHtml(getUserEmail(introGiftTarget) || "No email saved")}</span><span>UID: ${escapeHtml(introGiftTarget.uid)}</span><span>Updated Intro balance: ${balance.toLocaleString()}</span>`;
+        }
+        await loadIntroLedger();
+      } catch (error) {
+        console.error("Admin Intro gift failed:", error);
+        showToast(error.message || "Could not grant free Intros.", "error");
+      } finally {
+        button.disabled = !introGiftTarget;
+        button.innerHTML = `<i class="fa-solid fa-gift"></i> Give free Intros`;
+      }
+    }
+
+    window.openIntroGiftForUser = async function(encodedUid) {
+      const uid = decodeURIComponent(String(encodedUid || ""));
+      if (introGiftTarget?.uid !== uid) introGiftRequestId = null;
+      $("introGiftIdentifier").value = uid;
+      await window.showPage("intros");
+      await findIntroGiftTarget(uid);
+      $("introGiftQuantity").focus();
+    };
+
+    $("introFindGiftUser").addEventListener("click", () => findIntroGiftTarget());
+    $("introGiftIdentifier").addEventListener("input", () => {
+      introGiftTarget = null;
+      introGiftRequestId = null;
+      $("introGiveGift").disabled = true;
+      $("introGiftUserPreview").classList.remove("show");
+    });
+    $("introGiftIdentifier").addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); findIntroGiftTarget(); }
+    });
+    $("introGiftQuantity").addEventListener("input", () => { introGiftRequestId = null; });
+    $("introGiftReason").addEventListener("input", () => { introGiftRequestId = null; });
+    $("introGiveGift").addEventListener("click", giveFreeIntros);
+    $("refreshIntroLedger").addEventListener("click", () => loadIntroLedger());
+    $("loadMoreIntroLedger").addEventListener("click", () => loadIntroLedger({ append: true }));
+    $("introLedgerSearch").addEventListener("input", renderIntroLedger);
+    $("introLedgerFilter").addEventListener("change", renderIntroLedger);
 
   </script>
 
