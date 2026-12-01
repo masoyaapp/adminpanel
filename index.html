@@ -539,6 +539,33 @@
       box-shadow: var(--shadow);
     }
 
+    .user-segment-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-bottom: 16px;
+    }
+
+    .user-stat-card {
+      width: 100%;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+    }
+
+    .user-stat-card:hover { transform: translateY(-2px); }
+    .user-stat-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(255, 13, 27, .10), var(--shadow);
+    }
+
+    @media (max-width: 700px) {
+      .user-segment-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 460px) {
+      .user-segment-grid { grid-template-columns: 1fr; }
+    }
+
     .stat-top {
       display: flex;
       justify-content: space-between;
@@ -2111,7 +2138,15 @@
           data-page="config"
         >
           <i class="fa-solid fa-sliders"></i>
-          <span>App Config</span>
+          <span>Masoya App Config</span>
+        </button>
+
+        <button
+          class="nav-item"
+          data-page="lite-config"
+        >
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span>Masoya Lite App Config</span>
         </button>
 
         <div class="sidebar-footer">
@@ -2455,6 +2490,24 @@
 
             </div>
 
+
+            <div class="stats-grid user-segment-grid" aria-label="Full user totals">
+              <button class="stat-card user-stat-card" type="button" data-user-filter="female">
+                <div class="stat-top"><span class="stat-label">All Female Users</span><span class="stat-icon icon-red"><i class="fa-solid fa-venus"></i></span></div>
+                <div class="stat-value" id="statFemaleUsers">…</div>
+                <div class="stat-note">Tap to view up to 500 newest</div>
+              </button>
+              <button class="stat-card user-stat-card" type="button" data-user-filter="male">
+                <div class="stat-top"><span class="stat-label">All Male Users</span><span class="stat-icon icon-teal"><i class="fa-solid fa-mars"></i></span></div>
+                <div class="stat-value" id="statMaleUsers">…</div>
+                <div class="stat-note">Tap to view up to 500 newest</div>
+              </button>
+              <button class="stat-card user-stat-card" type="button" data-user-filter="premium">
+                <div class="stat-top"><span class="stat-label">All Premium Users</span><span class="stat-icon icon-yellow"><i class="fa-solid fa-crown"></i></span></div>
+                <div class="stat-value" id="statPremiumUsers">…</div>
+                <div class="stat-note">Tap to view up to 500 newest</div>
+              </button>
+            </div>
 
             <div class="toolbar">
 
@@ -3259,7 +3312,7 @@
 
             <div class="section-head">
 
-              <h2>App Config</h2>
+              <h2>Masoya App Config</h2>
 
               <p>
                 Control application-wide update settings.
@@ -3396,6 +3449,59 @@
 
             </div>
 
+          </div>
+
+          <!-- MASOYA LITE CONFIG: separate Firestore collection/document. -->
+          <div class="page" id="page-lite-config">
+            <div class="section-full-header">
+              <button class="section-back-button" type="button" onclick="showPage('dashboard')" aria-label="Back to Dashboard" title="Back to Dashboard">
+                <i class="fa-solid fa-arrow-left"></i>
+              </button>
+              <div class="section-full-title">
+                <strong>Masoya Lite App Config</strong>
+                <span>Manage update settings for Masoya Lite only</span>
+              </div>
+            </div>
+
+            <div class="section-head">
+              <h2>Masoya Lite App Config</h2>
+              <p>This configuration is independent of the original Masoya app.</p>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Masoya Lite Update Configuration</h3>
+                  <span>Stored in Firestore MasoyaLite_app_config/update</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="liteMinimumVersionCode">Minimum Version Code</label>
+                    <input id="liteMinimumVersionCode" class="input" type="number" min="1" placeholder="e.g. 4" />
+                    <div style="margin-top:6px;color:#6b7280;font-size:11px;line-height:1.5;">Masoya Lite users below this build number must update before they can continue.</div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="liteLatestVersionCode">Latest Version Code</label>
+                    <input id="liteLatestVersionCode" class="input" type="number" min="1" placeholder="e.g. 6" />
+                    <div style="margin-top:6px;color:#6b7280;font-size:11px;line-height:1.5;">Optional. Users below this build number receive an update notice but can continue.</div>
+                  </div>
+                  <div class="form-group full">
+                    <div class="switch-row" style="background:#f8fafc;">
+                      <div class="switch-label">
+                        <strong>Update Policy</strong>
+                        <span>Automatic: below Minimum = forced update. Minimum to below Latest = optional update notice. Latest or newer = no update prompt.</span>
+                      </div>
+                      <div style="font-size:12px;font-weight:800;color:#16a34a;white-space:nowrap;">Automatic</div>
+                    </div>
+                  </div>
+                </div>
+                <button id="saveLiteConfigButton" class="btn btn-primary" type="button">
+                  <i class="fa-solid fa-floppy-disk"></i> Save Masoya Lite Configuration
+                </button>
+              </div>
+            </div>
           </div>
 
         </section>
@@ -3611,6 +3717,7 @@
       startAfter,
       documentId,
       where,
+      or as firestoreOr,
       Timestamp
     } from
       "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -3679,10 +3786,21 @@
 
     let reports = [];
     const PAGE_SIZE = 60;
+    const USER_PAGE_SIZE = 500;
+    const REPORT_STREAMS = ['createdAt', 'reportedAt', 'timestamp', '__documentId__'];
     let usersCursor = null, reportsCursor = null;
     let usersHasMore = true, reportsHasMore = true;
+    let categoryUsers = [];
+    let categoryUsersCursor = null;
+    let categoryUsersHasMore = false;
     let usersBusy = false, reportsBusy = false;
     let totalUsersOnServer = null;
+    let totalFemaleOnServer = null;
+    let totalMaleOnServer = null;
+    let totalPremiumOnServer = null;
+    let userCountsRequest = 0;
+    let reportsStreamCursors = Object.create(null);
+    let reportsStreamHasMore = Object.create(null);
     let pendingReportsOnServer = null;
     let usersLoadVersion = 0, reportsLoadVersion = 0;
     const supportState = { items: [], cursor: null, hasMore: true, busy: false,
@@ -3720,7 +3838,8 @@
     const MAX_SEARCH_SCANNED = 30000;
     const recentActivityFields = ['lastActive', 'lastActiveAt', 'lastSeen', 'updatedAt'];
     const activityTime = user => toDate(getLastActive(user))?.getTime() || 0;
-    const newestFirst = (a,b) => activityTime(b) - activityTime(a) || String(a.uid||'').localeCompare(String(b.uid||''));
+    const profileCreatedTime = user => toDate(user.createdAt)?.getTime() || activityTime(user);
+    const newestFirst = (a,b) => profileCreatedTime(b) - profileCreatedTime(a) || String(a.uid||'').localeCompare(String(b.uid||''));
     function matchesUserSearch(user, search) {
       return [getUserName(user),getUserEmail(user),user.uid,user.gender,
         getUserLocation(user),user.city,user.state,user.country]
@@ -4247,9 +4366,14 @@
 
       config: {
         title:
-          "App Config",
+          "Masoya App Config",
         subtitle:
-          "Manage application configuration"
+          "Manage the original Masoya app configuration"
+      },
+
+      'lite-config': {
+        title: "Masoya Lite App Config",
+        subtitle: "Manage Masoya Lite configuration separately"
       }
 
     };
@@ -4320,6 +4444,10 @@
 
         if (page === "config") {
           await loadAppConfig();
+        }
+
+        if (page === "lite-config") {
+          await loadLiteAppConfig();
         }
 
         if (page === "dashboard") {
@@ -4525,14 +4653,17 @@
       const hasReports = hydrateReportsCache();
       const hasVerification = hydrateVerificationCache();
       const hasConfig = hydrateAppConfigCache();
+      const hasLiteConfig = hydrateLiteAppConfigCache();
 
       // Cached data appears immediately. Firebase refreshes silently afterwards.
       await Promise.allSettled([
         loadUsers({ silent: hasUsers }),
+        refreshUserCounts(),
         loadReports({ silent: hasReports }),
         loadVerificationRequests({ silent: hasVerification }),
         loadTotalPendingVerificationCount(),
         loadAppConfig({ silent: hasConfig }),
+        loadLiteAppConfig({ silent: hasLiteConfig }),
         loadAnnouncements()
       ]);
 
@@ -4621,7 +4752,7 @@
     function hydrateUsersCache() {
       const entry = readCache("users");
       if (!entry || !Array.isArray(entry.data)) return false;
-      allUsers = entry.data.slice(0, PAGE_SIZE);
+      allUsers = entry.data.slice(0, USER_PAGE_SIZE);
       applyUserFilters();
       renderRecentUsers();
       updateUserStats();
@@ -4631,7 +4762,7 @@
     function hydrateReportsCache() {
       const entry = readCache("reports");
       if (!entry || !Array.isArray(entry.data)) return false;
-      reports = entry.data.slice(0, PAGE_SIZE);
+      reports = sortReportsNewestFirst(entry.data.slice(0, PAGE_SIZE));
       groupReports();
       renderReportsTable();
       void resolveReportProfiles();
@@ -4664,110 +4795,106 @@
       return true;
     }
 
+    function fillLiteAppConfig(data) {
+      if (!data) return;
+      $("liteMinimumVersionCode").value = data.minimumVersionCode ?? "";
+      $("liteLatestVersionCode").value = data.latestVersionCode ?? "";
+    }
+
+    function hydrateLiteAppConfigCache() {
+      const entry = readCache("masoya_lite_app_config");
+      if (!entry || !entry.data) return false;
+      fillLiteAppConfig(entry.data);
+      return true;
+    }
+
     /* ==========================================================
        USERS
     =========================================================== */
 
-    async function loadUsers({ silent = false } = {}) {
+    function buildUserListQuery(filter, cursor = null) {
+      const constraints = [];
 
+      if (filter === "female") {
+        constraints.push(where("gender", "in", ["female", "Female", "FEMALE"]));
+      } else if (filter === "male") {
+        constraints.push(where("gender", "in", ["male", "Male", "MALE"]));
+      } else if (filter === "premium") {
+        constraints.push(firestoreOr(
+          where("isPremium", "==", true),
+          where("premium", "==", true),
+          where("subscriptionStatus", "==", "active"),
+          where("plan", "==", "premium")
+        ));
+      }
+
+      // createdAt DESC makes the server return the newest registrations first.
+      // Sorting the returned profiles locally is retained for the existing UI.
+      constraints.push(orderBy("createdAt", "desc"));
+      if (cursor) constraints.push(startAfter(cursor));
+      constraints.push(limit(USER_PAGE_SIZE));
+      return query(collection(db, "users"), ...constraints);
+    }
+
+    async function loadUsers({ silent = false } = {}) {
       if (!silent) {
         $("allUsersTable").innerHTML = `
-          <tr>
-            <td colspan="7" class="loading-row">
-              <i class="fa-solid fa-spinner fa-spin"></i>
-              Loading users...
-            </td>
-          </tr>
-        `;
+          <tr><td colspan="7" class="loading-row">
+            <i class="fa-solid fa-spinner fa-spin"></i> Loading users…
+          </td></tr>`;
       } else {
         showSyncStatus("Refreshing users…");
       }
 
-      try {
+      if (usersBusy) return;
+      usersBusy = true;
+      const filter = currentUserFilter;
+      const version = ++usersLoadVersion;
 
-        if (usersBusy) return;
-        usersBusy = true;
-        const version = ++usersLoadVersion;
-        const snapshot = await getDocs(query(collection(db, "users"),
-          orderBy(documentId()), limit(PAGE_SIZE)));
-        // Fetch the most recent profiles across legacy presence field names.
-        // Each indexed query is bounded, avoiding loading the full user base.
-        const recentSnapshots = await Promise.all(recentActivityFields.map(field =>
-          getDocs(query(collection(db, 'users'), orderBy(field, 'desc'), limit(PAGE_SIZE)))
-            .catch(err => { console.warn('Recent activity query:', field, err); return null; })
-        ));
-        if (version !== usersLoadVersion) return;
-        usersCursor = snapshot.docs[snapshot.docs.length - 1] || null;
-        usersHasMore = snapshot.size === PAGE_SIZE;
+      if (filter === "all") {
+        usersCursor = null;
+        usersHasMore = true;
         allUsers = [];
+      } else {
+        categoryUsersCursor = null;
+        categoryUsersHasMore = true;
+        categoryUsers = [];
+      }
 
-        snapshot.forEach(
-          (documentSnapshot) => {
+      try {
+        const snapshot = await getDocs(buildUserListQuery(filter));
+        if (version !== usersLoadVersion) return;
 
-            const data =
-              documentSnapshot.data();
-
-            allUsers.push({
-              ...data,
-              uid:
-                data.uid ||
-                documentSnapshot.id
-            });
-
-          }
-        );
-
-
-        const recentById = new Map(allUsers.map(user => [user.uid, user]));
-        for (const recentSnap of recentSnapshots) {
-          if (!recentSnap) continue;
-          for (const d of recentSnap.docs) recentById.set(d.id, {...d.data(), uid:d.id});
+        const page = snapshot.docs.map(d => ({ ...d.data(), uid: d.id }));
+        const lastDoc = snapshot.docs[snapshot.docs.length - 1] || null;
+        if (filter === "all") {
+          allUsers = page;
+          usersCursor = lastDoc;
+          usersHasMore = snapshot.size === USER_PAGE_SIZE;
+          saveUsersCache();
+          writeCache("users", allUsers.slice(0, USER_PAGE_SIZE).map(compactUserForCache));
+          renderRecentUsers();
+        } else {
+          categoryUsers = page;
+          categoryUsersCursor = lastDoc;
+          categoryUsersHasMore = snapshot.size === USER_PAGE_SIZE;
         }
-        allUsers = [...recentById.values()].sort(newestFirst);
-        fullSearchResults = null;
-        saveUsersCache();
-        writeCache("users", allUsers.slice(0, PAGE_SIZE).map(compactUserForCache));
-        updateLoadMore('users');
-        getCountFromServer(collection(db, 'users')).then(snap => {
-          totalUsersOnServer = snap.data().count;
-          updateUserStats();
-        }).catch(console.warn);
 
         applyUserFilters();
-
-        renderRecentUsers();
-
         updateUserStats();
+        updateLoadMore("users");
 
       } catch (error) {
-
-        console.error(
-          "loadUsers:",
-          error
-        );
-
+        console.error("loadUsers:", error);
         if (!silent) {
           $("allUsersTable").innerHTML = `
-            <tr>
-              <td colspan="7">
-                <div class="empty-state">
-                  <i class="fa-solid fa-triangle-exclamation"></i>
-                  <div>
-                    Failed to load users.
-                  </div>
-                  <small>
-                    ${escapeHtml(error.message)}
-                  </small>
-                </div>
-              </td>
-            </tr>
-          `;
-          showToast(
-            "Failed to load users.",
-            "error"
-          );
+            <tr><td colspan="7"><div class="empty-state">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <div>Failed to load users.</div>
+              <small>${escapeHtml(error.message)}</small>
+            </div></td></tr>`;
+          showToast("Failed to load users: " + error.message, "error");
         }
-
       } finally {
         usersBusy = false;
         hideSyncStatus();
@@ -4793,90 +4920,28 @@
 
 
     function applyUserFilters() {
+      const source = currentUserSearch && fullSearchResults !== null
+        ? fullSearchResults
+        : (currentUserFilter === "all" ? allUsers : categoryUsers);
+      let result = [...source];
 
-      let result =
-        [...(currentUserSearch && fullSearchResults !== null ? fullSearchResults : allUsers)];
-
-
-      /* SEARCH */
-
-      if (
-        currentUserSearch
-      ) {
-
-        const search =
-          currentUserSearch
-            .toLowerCase();
-
-        result =
-          result.filter(
-            (user) => {
-
-              const values = [
-
-                getUserName(user),
-
-                getUserEmail(user),
-
-                user.uid,
-
-                user.gender,
-
-                getUserLocation(user),
-
-                user.city,
-
-                user.state,
-
-                user.country
-
-              ];
-
-              return values.some(
-                (value) =>
-                  String(
-                    value || ""
-                  )
-                    .toLowerCase()
-                    .includes(search)
-              );
-
-            }
-          );
-
+      if (currentUserSearch) {
+        const search = currentUserSearch.toLowerCase();
+        result = result.filter(user => matchesUserSearch(user, search));
       }
 
-
-      /* FILTER */
-
-      if (
-        currentUserFilter ===
-        "premium"
-      ) {
-
-        result =
-          result.filter(
-            isPremiumUser
-          );
-
-      } else if (
-        currentUserFilter ===
-        "normal"
-      ) {
-
-        result =
-          result.filter(
-            (user) =>
-              !isPremiumUser(user)
-          );
-
+      if (currentUserFilter === "female") {
+        result = result.filter(user => String(user.gender || "").toLowerCase() === "female");
+      } else if (currentUserFilter === "male") {
+        result = result.filter(user => String(user.gender || "").toLowerCase() === "male");
+      } else if (currentUserFilter === "premium") {
+        result = result.filter(isPremiumUser);
+      } else if (currentUserFilter === "normal") {
+        result = result.filter(user => !isPremiumUser(user));
       }
 
-
-      filteredUsers = result.sort(newestFirst).slice(0, currentUserSearch ? MAX_SEARCH_RESULTS : 500);
-
+      filteredUsers = result.sort(newestFirst).slice(0, USER_PAGE_SIZE);
       renderUsersTable();
-
     }
 
 
@@ -4885,13 +4950,15 @@
       const tbody =
         $("allUsersTable");
 
-      $("userCountLabel")
-        .textContent =
-        `${filteredUsers.length} user${
-          filteredUsers.length === 1
-            ? ""
-            : "s"
-        }`;
+      const totalForFilter = currentUserSearch && fullSearchResults !== null
+        ? null
+        : getUserTotalForFilter(currentUserFilter);
+      const filterLabel = currentUserFilter === "all" ? "users" : `${currentUserFilter} users`;
+      $("userCountLabel").textContent = currentUserSearch && fullSearchResults !== null
+        ? `${filteredUsers.length.toLocaleString()} shown from full-search results`
+        : totalForFilter == null
+          ? `${filteredUsers.length.toLocaleString()} shown · total count loading`
+          : `${filteredUsers.length.toLocaleString()} shown · ${totalForFilter.toLocaleString()} total ${filterLabel}`;
 
 
       if (!filteredUsers.length) {
@@ -4913,31 +4980,8 @@
       }
 
 
-      const sorted =
-        [...filteredUsers]
-          .sort(
-            (
-              a,
-              b
-            ) => {
-
-              const ad =
-                toDate(
-                  getLastActive(a)
-                );
-
-              const bd =
-                toDate(
-                  getLastActive(b)
-                );
-
-              return (
-                (bd?.getTime() || 0) -
-                (ad?.getTime() || 0)
-              );
-
-            }
-          );
+      // Keep list order aligned with the Firestore createdAt DESC query.
+      const sorted = [...filteredUsers].sort(newestFirst);
 
 
       tbody.innerHTML =
@@ -5174,20 +5218,13 @@
           );
 
 
-          const localUser =
-            allUsers.find(
-              (user) =>
-                user.uid === uid
-            );
-
-
-          if (localUser) {
-            localUser.gender =
-              gender || null;
+          for (const list of [allUsers, categoryUsers]) {
+            const localUser = list.find(user => user.uid === uid);
+            if (localUser) localUser.gender = gender || null;
           }
 
-
           saveUsersCache();
+          void refreshUserCounts();
 
           applyUserFilters();
 
@@ -5240,7 +5277,7 @@
           currentUserSearch = event.target.value.trim();
           fullSearchToken++;
           fullSearchResults = null;
-          if (typeof fullSearchNote !== 'undefined') fullSearchNote.textContent = 'Search all users for up to 500 matches, newest activity first.';
+          if (typeof fullSearchNote !== 'undefined') fullSearchNote.textContent = 'Search all users for up to 500 matches, newest profiles first.';
           applyUserFilters();
 
         }
@@ -5271,11 +5308,12 @@
               button.classList
                 .add("active");
 
-              currentUserFilter =
-                button.dataset
-                  .userFilter;
-
-              applyUserFilters();
+              currentUserFilter = button.dataset.userFilter;
+              fullSearchResults = null;
+              fullSearchToken++;
+              currentUserSearch = "";
+              $("userSearch").value = "";
+              void loadUsers();
 
             }
           );
@@ -5285,25 +5323,60 @@
 
 
     $("refreshUsersButton")
-      .addEventListener(
-        "click",
-        loadUsers
-      );
+      .addEventListener("click", () => loadUsers());
 
 
     /* ==========================================================
        USER STATS
     =========================================================== */
 
+    function getUserTotalForFilter(filter) {
+      if (filter === "female") return totalFemaleOnServer;
+      if (filter === "male") return totalMaleOnServer;
+      if (filter === "premium") return totalPremiumOnServer;
+      if (filter === "normal") {
+        return totalUsersOnServer == null || totalPremiumOnServer == null
+          ? null
+          : Math.max(0, totalUsersOnServer - totalPremiumOnServer);
+      }
+      return totalUsersOnServer;
+    }
+
     function updateUserStats() {
+      $("statTotalUsers").textContent = (totalUsersOnServer ?? allUsers.length).toLocaleString();
+      $("statFemaleUsers").textContent = totalFemaleOnServer == null ? "…" : totalFemaleOnServer.toLocaleString();
+      $("statMaleUsers").textContent = totalMaleOnServer == null ? "…" : totalMaleOnServer.toLocaleString();
+      $("statPremiumUsers").textContent = totalPremiumOnServer == null ? "…" : totalPremiumOnServer.toLocaleString();
 
-      $("statTotalUsers")
-        .textContent =
-        (totalUsersOnServer ?? allUsers.length).toLocaleString();
+      // Active Today remains independently counted across Firestore.
+    }
 
-      // Active Today is counted across Firestore, NOT the currently loaded
-      // users page. refreshActiveToday() manages this value independently.
-
+    async function refreshUserCounts() {
+      const requestId = ++userCountsRequest;
+      try {
+        const usersRef = collection(db, "users");
+        const [allSnap, femaleSnap, maleSnap, premiumSnap] = await Promise.all([
+          getCountFromServer(usersRef),
+          getCountFromServer(query(usersRef, where("gender", "in", ["female", "Female", "FEMALE"]))),
+          getCountFromServer(query(usersRef, where("gender", "in", ["male", "Male", "MALE"]))),
+          getCountFromServer(query(usersRef, firestoreOr(
+            where("isPremium", "==", true),
+            where("premium", "==", true),
+            where("subscriptionStatus", "==", "active"),
+            where("plan", "==", "premium")
+          )))
+        ]);
+        if (requestId !== userCountsRequest) return;
+        totalUsersOnServer = allSnap.data().count;
+        totalFemaleOnServer = femaleSnap.data().count;
+        totalMaleOnServer = maleSnap.data().count;
+        totalPremiumOnServer = premiumSnap.data().count;
+        updateUserStats();
+        if ($("page-users").classList.contains("active")) renderUsersTable();
+      } catch (error) {
+        console.warn("Full user counts could not be loaded:", error);
+        showToast("Some user totals could not be refreshed: " + error.message, "warning");
+      }
     }
 
 
@@ -5368,90 +5441,81 @@
        REPORTS
     =========================================================== */
 
-    async function loadReports({ silent = false } = {}) {
+    function reportTimeValue(report) {
+      return toDate(report.createdAt || report.reportedAt || report.timestamp)?.getTime() || 0;
+    }
 
+    function sortReportsNewestFirst(items) {
+      return items.sort((a, b) => reportTimeValue(b) - reportTimeValue(a) || String(a.id || "").localeCompare(String(b.id || "")));
+    }
+
+    function reportStreamQuery(stream, cursor = null) {
+      const constraints = [
+        stream === "__documentId__" ? orderBy(documentId()) : orderBy(stream, "desc")
+      ];
+      if (cursor) constraints.push(startAfter(cursor));
+      constraints.push(limit(PAGE_SIZE));
+      return query(collection(db, "reports"), ...constraints);
+    }
+
+    async function loadReports({ silent = false } = {}) {
       if (!silent) {
-        $("reportsTable").innerHTML = `
-          <tr>
-            <td colspan="7" class="loading-row">
-              <i class="fa-solid fa-spinner fa-spin"></i>
-              Loading reports...
-            </td>
-          </tr>
-        `;
+        $("reportsTable").innerHTML = `<tr><td colspan="7" class="loading-row"><i class="fa-solid fa-spinner fa-spin"></i> Loading latest reports…</td></tr>`;
       } else {
         showSyncStatus("Refreshing reports…");
       }
 
+      if (reportsBusy) return;
+      reportsBusy = true;
+      const version = ++reportsLoadVersion;
+      reportsStreamCursors = Object.create(null);
+      reportsStreamHasMore = Object.create(null);
+
       try {
-
-        if (reportsBusy) return;
-        reportsBusy = true;
-        const version = ++reportsLoadVersion;
-        const snapshot = await getDocs(query(collection(db, 'reports'),
-          orderBy(documentId()), limit(PAGE_SIZE)));
-        if (version !== reportsLoadVersion) return;
-        reportsCursor = snapshot.docs[snapshot.docs.length - 1] || null;
-        reportsHasMore = snapshot.size === PAGE_SIZE;
-        reports = [];
-
-        snapshot.forEach(
-          (documentSnapshot) => {
-
-            reports.push({
-              id:
-                documentSnapshot.id,
-
-              ...documentSnapshot.data()
-
-            });
-
+        const results = await Promise.all(REPORT_STREAMS.map(async stream => {
+          try {
+            const snap = await getDocs(reportStreamQuery(stream));
+            return { stream, snap, error: null };
+          } catch (error) {
+            console.warn("Report date stream failed:", stream, error);
+            return { stream, snap: null, error };
           }
-        );
+        }));
+        if (version !== reportsLoadVersion) return;
 
-
-        groupReports();
-        writeCache("reports", reports.slice(0, PAGE_SIZE));
-        updateLoadMore('reports');
-
-        renderReportsTable();
-
-        updateReportStats();
-        void resolveReportProfiles();
-        getCountFromServer(query(collection(db,'reports'),where('status','==','pending')))
-          .then(snap=>{pendingReportsOnServer=snap.data().count;updateReportStats();})
-          .catch(console.warn);
-
-      } catch (error) {
-
-        console.error(
-          "loadReports:",
-          error
-        );
-
-        if (!silent) {
-          $("reportsTable").innerHTML = `
-            <tr>
-              <td colspan="7">
-                <div class="empty-state">
-                  <i class="fa-solid fa-triangle-exclamation"></i>
-                  <div>
-                    Failed to load reports.
-                  </div>
-                  <small>
-                    ${escapeHtml(error.message)}
-                  </small>
-                </div>
-              </td>
-            </tr>
-          `;
-
-          showToast(
-            "Failed to load reports.",
-            "error"
-          );
+        const successful = results.filter(result => result.snap);
+        if (!successful.length) {
+          throw results.find(result => result.error)?.error || new Error("No report query could be completed.");
         }
 
+        const unique = new Map();
+        for (const result of results) {
+          if (!result.snap) { reportsStreamHasMore[result.stream] = false; continue; }
+          const docs = result.snap.docs;
+          reportsStreamCursors[result.stream] = docs[docs.length - 1] || null;
+          reportsStreamHasMore[result.stream] = result.snap.size === PAGE_SIZE;
+          for (const d of docs) unique.set(d.id, { ...d.data(), id: d.id });
+        }
+
+        reports = sortReportsNewestFirst([...unique.values()]);
+        reportsHasMore = Object.values(reportsStreamHasMore).some(Boolean);
+        reportsCursor = reportsStreamCursors.__documentId__ || null;
+        groupReports();
+        writeCache("reports", reports.slice(0, PAGE_SIZE));
+        updateLoadMore("reports");
+        renderReportsTable();
+        updateReportStats();
+        void resolveReportProfiles();
+
+        getCountFromServer(query(collection(db, "reports"), where("status", "==", "pending")))
+          .then(snap => { pendingReportsOnServer = snap.data().count; updateReportStats(); })
+          .catch(console.warn);
+      } catch (error) {
+        console.error("loadReports:", error);
+        if (!silent) {
+          $("reportsTable").innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><div>Failed to load reports.</div><small>${escapeHtml(error.message)}</small></div></td></tr>`;
+          showToast("Failed to load reports: " + error.message, "error");
+        }
       } finally {
         reportsBusy = false;
         hideSyncStatus();
@@ -8334,6 +8398,79 @@
       );
 
 
+
+
+    /* ==========================================================
+       MASOYA LITE APP CONFIG (SEPARATE FIRESTORE COLLECTION)
+    =========================================================== */
+    async function loadLiteAppConfig({ silent = false } = {}) {
+      if (silent) showSyncStatus("Refreshing Masoya Lite config…");
+      try {
+        const snapshot = await getDoc(doc(db, "MasoyaLite_app_config", "update"));
+        if (!snapshot.exists()) {
+          if (!silent) {
+            $("liteMinimumVersionCode").value = "";
+            $("liteLatestVersionCode").value = "";
+          }
+          return;
+        }
+        const data = snapshot.data();
+        fillLiteAppConfig(data);
+        writeCache("masoya_lite_app_config", data);
+      } catch (error) {
+        console.error("Masoya Lite config load failed:", error);
+        if (!silent) showToast("Failed to load Masoya Lite configuration: " + error.message, "error");
+      } finally {
+        hideSyncStatus();
+      }
+    }
+
+    $("saveLiteConfigButton").addEventListener("click", async () => {
+      const minimumVersionCode = Number($("liteMinimumVersionCode").value);
+      const rawLatestVersionCode = $("liteLatestVersionCode").value.trim();
+      const latestVersionCode = rawLatestVersionCode === "" ? null : Number(rawLatestVersionCode);
+
+      if (!Number.isInteger(minimumVersionCode) || minimumVersionCode < 1) {
+        showToast("Enter a valid Masoya Lite Minimum Version Code.", "warning");
+        return;
+      }
+      if (latestVersionCode !== null && (!Number.isInteger(latestVersionCode) || latestVersionCode < 1)) {
+        showToast("Masoya Lite Latest Version Code must be empty or a valid positive build number.", "warning");
+        return;
+      }
+      if (latestVersionCode !== null && latestVersionCode < minimumVersionCode) {
+        showToast("Masoya Lite Latest Version Code cannot be lower than Minimum Version Code.", "warning");
+        return;
+      }
+
+      const button = $("saveLiteConfigButton");
+      button.disabled = true;
+      button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving…`;
+      try {
+        const nextConfig = {
+          minimumVersionCode,
+          latestVersionCode,
+          forceUpdate: false,
+          updatedAt: Timestamp.now(),
+          updatedBy: currentUser.uid
+        };
+        await setDoc(
+          doc(db, "MasoyaLite_app_config", "update"),
+          nextConfig,
+          { merge: true }
+        );
+        writeCache("masoya_lite_app_config", nextConfig);
+        fillLiteAppConfig(nextConfig);
+        showToast("Masoya Lite update configuration saved successfully.");
+      } catch (error) {
+        console.error("Masoya Lite config save failed:", error);
+        showToast("Failed to save Masoya Lite configuration: " + error.message, "error");
+      } finally {
+        button.disabled = false;
+        button.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Save Masoya Lite Configuration`;
+      }
+    });
+
     /* ==========================================================
        BROADCAST
     =========================================================== */
@@ -9504,49 +9641,101 @@
     );
 
 
-    /* SCALABLE LOADERS: document-id cursor avoids requiring new composite indexes. */
+    /* SCALABLE LOADERS */
     function updateLoadMore(kind) {
-      let btn = $(kind + 'More');
+      let btn = $(kind + "More");
       if (!btn) {
-        const table = $(kind === 'users' ? 'allUsersTable' : 'reportsTable');
-        const wrap = table?.closest('.card');
+        const table = $(kind === "users" ? "allUsersTable" : "reportsTable");
+        const wrap = table?.closest(".card");
         if (!wrap) return;
-        const container = document.createElement('div');
-        container.className = 'load-more-container';
-        container.innerHTML = `<button class="btn btn-outline" id="${kind}More">Load more ${kind}</button><div class="stat-note">Showing loaded records. Search and filters apply to loaded pages.</div>`;
+        const container = document.createElement("div");
+        container.className = "load-more-container";
+        container.innerHTML = `<button class="btn btn-outline" id="${kind}More">Load more ${kind}</button><div class="stat-note">Newest records are shown first.</div>`;
         wrap.appendChild(container);
-        btn = $(kind + 'More');
-        btn.addEventListener('click', () => loadNextPage(kind));
+        btn = $(kind + "More");
+        btn.addEventListener("click", () => loadNextPage(kind));
       }
-      btn.style.display = (kind === 'users' ? usersHasMore : reportsHasMore) ? '' : 'none';
-      btn.disabled = kind === 'users' ? usersBusy : reportsBusy;
+      const hasMore = kind === "users"
+        ? (currentUserFilter === "all" ? usersHasMore : categoryUsersHasMore)
+        : reportsHasMore;
+      btn.style.display = hasMore ? "" : "none";
+      btn.disabled = kind === "users" ? usersBusy : reportsBusy;
     }
+
+    async function loadMoreReportsPage() {
+      const streams = REPORT_STREAMS.filter(stream => reportsStreamHasMore[stream] && reportsStreamCursors[stream]);
+      if (!streams.length) { reportsHasMore = false; return; }
+
+      const results = await Promise.all(streams.map(async stream => {
+        try {
+          return { stream, snap: await getDocs(reportStreamQuery(stream, reportsStreamCursors[stream])) };
+        } catch (error) {
+          console.warn("Could not load next report stream page:", stream, error);
+          reportsStreamHasMore[stream] = false;
+          return { stream, snap: null };
+        }
+      }));
+
+      const known = new Map(reports.map(item => [item.id, item]));
+      for (const result of results) {
+        if (!result.snap) continue;
+        const docs = result.snap.docs;
+        reportsStreamCursors[result.stream] = docs[docs.length - 1] || reportsStreamCursors[result.stream];
+        reportsStreamHasMore[result.stream] = result.snap.size === PAGE_SIZE;
+        for (const d of docs) known.set(d.id, { ...d.data(), id: d.id });
+      }
+      reports = sortReportsNewestFirst([...known.values()]);
+      reportsHasMore = Object.values(reportsStreamHasMore).some(Boolean);
+      reportsCursor = reportsStreamCursors.__documentId__ || null;
+      groupReports();
+      writeCache("reports", reports.slice(0, PAGE_SIZE));
+      renderReportsTable();
+      updateReportStats();
+      void resolveReportProfiles();
+    }
+
     async function loadNextPage(kind) {
-      const users = kind === 'users';
-      if (users ? (usersBusy || !usersHasMore || !usersCursor) : (reportsBusy || !reportsHasMore || !reportsCursor)) return;
+      const users = kind === "users";
+      const hasMore = users
+        ? (currentUserFilter === "all" ? usersHasMore : categoryUsersHasMore)
+        : reportsHasMore;
+      if (users ? (usersBusy || !hasMore) : (reportsBusy || !hasMore)) return;
       if (users) usersBusy = true; else reportsBusy = true;
       updateLoadMore(kind);
       try {
-        const cursor = users ? usersCursor : reportsCursor;
-        const snap = await getDocs(query(collection(db, users ? 'users' : 'reports'),
-          orderBy(documentId()), startAfter(cursor), limit(PAGE_SIZE)));
         if (users) {
-          usersCursor = snap.docs[snap.docs.length - 1] || usersCursor;
-          usersHasMore = snap.size === PAGE_SIZE;
-          const known = new Set(allUsers.map(x => x.uid));
-          for (const d of snap.docs) if (!known.has(d.id)) allUsers.push({...d.data(),uid:d.id});
-          allUsers.sort(newestFirst);
-          applyUserFilters(); renderRecentUsers(); updateUserStats();
+          const filter = currentUserFilter;
+          const cursor = filter === "all" ? usersCursor : categoryUsersCursor;
+          if (!cursor) return;
+          const snap = await getDocs(buildUserListQuery(filter, cursor));
+          const incoming = snap.docs.map(d => ({ ...d.data(), uid: d.id }));
+          if (filter === "all") {
+            usersCursor = snap.docs[snap.docs.length - 1] || usersCursor;
+            usersHasMore = snap.size === USER_PAGE_SIZE;
+            const known = new Set(allUsers.map(user => user.uid));
+            for (const user of incoming) if (!known.has(user.uid)) allUsers.push(user);
+            allUsers.sort(newestFirst);
+            saveUsersCache();
+            renderRecentUsers();
+          } else {
+            categoryUsersCursor = snap.docs[snap.docs.length - 1] || categoryUsersCursor;
+            categoryUsersHasMore = snap.size === USER_PAGE_SIZE;
+            const known = new Set(categoryUsers.map(user => user.uid));
+            for (const user of incoming) if (!known.has(user.uid)) categoryUsers.push(user);
+          }
+          applyUserFilters();
+          updateUserStats();
         } else {
-          reportsCursor = snap.docs[snap.docs.length - 1] || reportsCursor;
-          reportsHasMore = snap.size === PAGE_SIZE;
-          const known = new Set(reports.map(x => x.id));
-          for (const d of snap.docs) if (!known.has(d.id)) reports.push({...d.data(), id:d.id});
-          groupReports(); renderReportsTable(); updateReportStats(); void resolveReportProfiles();
+          await loadMoreReportsPage();
         }
-      } catch(e) { showToast('Could not load next page: ' + e.message,'error'); }
-      finally {if(users) usersBusy=false; else reportsBusy=false; updateLoadMore(kind);}
+      } catch (error) {
+        showToast("Could not load next page: " + error.message, "error");
+      } finally {
+        if (users) usersBusy = false; else reportsBusy = false;
+        updateLoadMore(kind);
+      }
     }
+
 
     const safeText = value => escapeHtml(String(value ?? ''));
     const dateText = value => {try {return formatDate(value) || '—';}catch{return '—';}};
@@ -9675,7 +9864,7 @@
     if (searchBox) searchBox.after(searchAllButton);
     const fullSearchNote = document.createElement('span');
     fullSearchNote.style.cssText = 'font-size:11px;color:var(--muted);flex-basis:100%';
-    fullSearchNote.textContent = 'Search all users for up to 500 matches, newest activity first.';
+    fullSearchNote.textContent = 'Search all users for up to 500 matches, newest profiles first.';
     if (searchBox) searchBox.parentNode.append(fullSearchNote);
     async function runFullUserSearch() {
       const term = (searchInput?.value || '').trim().toLowerCase();
@@ -9743,8 +9932,12 @@
         }
         if (!matches.size){showToast('No account found for that exact identifier.','warning');return;}
         for(const [uid,u] of matches) {
-          const idx=allUsers.findIndex(x=>x.uid===uid);
-          if(idx>=0)allUsers[idx]=u;else allUsers.unshift(u);
+          const lists = currentUserFilter === "all" ? [allUsers] : [categoryUsers, allUsers];
+          for (const list of lists) {
+            const idx = list.findIndex(x => x.uid === uid);
+            if (idx >= 0) list[idx] = u;
+            else if (currentUserFilter === "all" || list === categoryUsers) list.unshift(u);
+          }
         }
         currentUserSearch=value;applyUserFilters();
         showToast('Account loaded for management.');
