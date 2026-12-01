@@ -4812,28 +4812,56 @@
        USERS
     =========================================================== */
 
-    function buildUserListQuery(filter, cursor = null) {
-      const constraints = [];
-
-      if (filter === "female") {
-        constraints.push(where("gender", "in", ["female", "Female", "FEMALE"]));
-      } else if (filter === "male") {
-        constraints.push(where("gender", "in", ["male", "Male", "MALE"]));
-      } else if (filter === "premium") {
-        constraints.push(firestoreOr(
-          where("isPremium", "==", true),
-          where("premium", "==", true),
-          where("subscriptionStatus", "==", "active"),
-          where("plan", "==", "premium")
-        ));
-      }
-
-      // createdAt DESC makes the server return the newest registrations first.
-      // Sorting the returned profiles locally is retained for the existing UI.
-      constraints.push(orderBy("createdAt", "desc"));
+    // Keep the server query to one ordered field only. Combining gender or
+    // premium filters with createdAt ordering requires composite indexes and
+    // caused the All Female / All Male / Premium pages to fail on fresh projects.
+    // We now scan in createdAt DESC order and apply category matching locally.
+    function buildUserListQuery(_filter, cursor = null) {
+      const constraints = [orderBy("createdAt", "desc")];
       if (cursor) constraints.push(startAfter(cursor));
       constraints.push(limit(USER_PAGE_SIZE));
       return query(collection(db, "users"), ...constraints);
+    }
+
+    function matchesUserCategory(user, filter) {
+      const gender = String(user.gender || "").trim().toLowerCase();
+      if (filter === "female") return gender === "female";
+      if (filter === "male") return gender === "male";
+      if (filter === "premium") return isPremiumUser(user);
+      if (filter === "normal") return !isPremiumUser(user);
+      return true;
+    }
+
+    // For a category, keep reading recent-first pages until we have 500
+    // matching profiles (or the collection is exhausted). This makes the
+    // visible first 500 genuinely the newest matching users without requiring
+    // gender+createdAt or premium+createdAt composite indexes.
+    async function fillCategoryUsers(targetCount, version) {
+      while (
+        categoryUsers.length < targetCount &&
+        categoryUsersHasMore &&
+        version === usersLoadVersion
+      ) {
+        const snapshot = await getDocs(buildUserListQuery(currentUserFilter, categoryUsersCursor));
+        if (version !== usersLoadVersion) return;
+
+        const page = snapshot.docs.map(d => ({ ...d.data(), uid: d.id }));
+        categoryUsersCursor = snapshot.docs[snapshot.docs.length - 1] || categoryUsersCursor;
+        categoryUsersHasMore = snapshot.size === USER_PAGE_SIZE;
+
+        const known = new Set(categoryUsers.map(user => user.uid));
+        for (const user of page) {
+          if (!known.has(user.uid) && matchesUserCategory(user, currentUserFilter)) {
+            categoryUsers.push(user);
+            known.add(user.uid);
+          }
+        }
+
+        // An empty/short Firestore page means there are no later records.
+        if (snapshot.size < USER_PAGE_SIZE) categoryUsersHasMore = false;
+      }
+
+      categoryUsers.sort(newestFirst);
     }
 
     async function loadUsers({ silent = false } = {}) {
@@ -4862,22 +4890,20 @@
       }
 
       try {
-        const snapshot = await getDocs(buildUserListQuery(filter));
-        if (version !== usersLoadVersion) return;
-
-        const page = snapshot.docs.map(d => ({ ...d.data(), uid: d.id }));
-        const lastDoc = snapshot.docs[snapshot.docs.length - 1] || null;
         if (filter === "all") {
-          allUsers = page;
-          usersCursor = lastDoc;
+          const snapshot = await getDocs(buildUserListQuery(filter));
+          if (version !== usersLoadVersion) return;
+
+          allUsers = snapshot.docs.map(d => ({ ...d.data(), uid: d.id }));
+          usersCursor = snapshot.docs[snapshot.docs.length - 1] || null;
           usersHasMore = snapshot.size === USER_PAGE_SIZE;
           saveUsersCache();
-          writeCache("users", allUsers.slice(0, USER_PAGE_SIZE).map(compactUserForCache));
+          writeCache("users", allUsers.map(compactUserForCache));
           renderRecentUsers();
         } else {
-          categoryUsers = page;
-          categoryUsersCursor = lastDoc;
-          categoryUsersHasMore = snapshot.size === USER_PAGE_SIZE;
+          categoryUsersHasMore = true;
+          await fillCategoryUsers(USER_PAGE_SIZE, version);
+          if (version !== usersLoadVersion) return;
         }
 
         applyUserFilters();
@@ -4940,7 +4966,9 @@
         result = result.filter(user => !isPremiumUser(user));
       }
 
-      filteredUsers = result.sort(newestFirst).slice(0, USER_PAGE_SIZE);
+      // Keep every page already loaded. The first query still returns 500;
+      // Load More appends the next 500 instead of silently clipping the list.
+      filteredUsers = result.sort(newestFirst);
       renderUsersTable();
     }
 
@@ -4980,12 +5008,13 @@
       }
 
 
-      // Keep list order aligned with the Firestore createdAt DESC query.
+      // allUsers/categoryUsers are fetched newest-first. Keep that order while
+      // rendering every page the admin has explicitly loaded.
       const sorted = [...filteredUsers].sort(newestFirst);
 
 
       tbody.innerHTML =
-        sorted.slice(0, 500)
+        sorted
           .map(
             (user) => {
 
@@ -9705,11 +9734,10 @@
       try {
         if (users) {
           const filter = currentUserFilter;
-          const cursor = filter === "all" ? usersCursor : categoryUsersCursor;
-          if (!cursor) return;
-          const snap = await getDocs(buildUserListQuery(filter, cursor));
-          const incoming = snap.docs.map(d => ({ ...d.data(), uid: d.id }));
           if (filter === "all") {
+            if (!usersCursor) return;
+            const snap = await getDocs(buildUserListQuery(filter, usersCursor));
+            const incoming = snap.docs.map(d => ({ ...d.data(), uid: d.id }));
             usersCursor = snap.docs[snap.docs.length - 1] || usersCursor;
             usersHasMore = snap.size === USER_PAGE_SIZE;
             const known = new Set(allUsers.map(user => user.uid));
@@ -9718,10 +9746,9 @@
             saveUsersCache();
             renderRecentUsers();
           } else {
-            categoryUsersCursor = snap.docs[snap.docs.length - 1] || categoryUsersCursor;
-            categoryUsersHasMore = snap.size === USER_PAGE_SIZE;
-            const known = new Set(categoryUsers.map(user => user.uid));
-            for (const user of incoming) if (!known.has(user.uid)) categoryUsers.push(user);
+            if (!categoryUsersCursor || !categoryUsersHasMore) return;
+            const targetCount = categoryUsers.length + USER_PAGE_SIZE;
+            await fillCategoryUsers(targetCount, usersLoadVersion);
           }
           applyUserFilters();
           updateUserStats();
